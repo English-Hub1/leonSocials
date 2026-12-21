@@ -1,0 +1,143 @@
+name: Generate Narrated Video & Publish Social Platform Releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: "Direct URL to the source walkthrough video"
+        required: false
+        default: "https://github.com/English-Hub1/Book-example/releases/download/doc/Screen.recording.2026-12-21.12.26.29.PM.webm"
+      voice:
+        description: "Kokoro TTS voice ID"
+        required: false
+        default: "af_heart"
+      speed:
+        description: "Kokoro speaking speed (0.85 = relaxed natural pace)"
+        required: false
+        default: "0.85"
+      bitrate:
+        description: "AAC audio bitrate (e.g. 128k)"
+        required: false
+        default: "128k"
+      output_name:
+        description: "Output MP4 filename"
+        required: false
+        default: "SGSS-Video-Player-Walkthrough-Narrated.mp4"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish-socials:
+    name: Narrate Video & Publish YouTube / LinkedIn / X / Instagram Releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Kokoro TTS & FFmpeg
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install --quiet --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0"
+          pip install --quiet "kokoro==0.9.4" "torch==2.6.0" "numpy<2" scipy soundfile
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng >/dev/null
+
+      - name: Download walkthrough video
+        env:
+          VIDEO_URL: ${{ github.event.inputs.video_url }}
+        run: |
+          mkdir -p work dist
+          if [ -z "$VIDEO_URL" ]; then
+            VIDEO_URL="https://github.com/English-Hub1/Book-example/releases/download/doc/Screen.recording.2026-12-21.12.26.29.PM.webm"
+          fi
+          curl -fsSL -o work/input.webm "$VIDEO_URL"
+          ls -lh work/input.webm
+          ffprobe -v error -show_entries format=duration:stream=codec_type,codec_name,width,height -of default=noprint_wrappers=1 work/input.webm
+
+      - name: Generate Kokoro TTS narration (0.85x, 128k) & mix with FFmpeg
+        id: render
+        env:
+          VOICE: ${{ github.event.inputs.voice }}
+          SPEED: ${{ github.event.inputs.speed }}
+          BITRATE: ${{ github.event.inputs.bitrate }}
+          OUTPUT_NAME: ${{ github.event.inputs.output_name }}
+        run: |
+          VOICE="${VOICE:-af_heart}"
+          SPEED="${SPEED:-0.85}"
+          BITRATE="${BITRATE:-128k}"
+          OUTPUT_NAME="${OUTPUT_NAME:-SGSS-Video-Player-Walkthrough-Narrated.mp4}"
+          STEM="${OUTPUT_NAME%.mp4}"
+          SRT_NAME="${STEM}.srt"
+          python3 scripts/narrate_video.py \
+            --video work/input.webm \
+            --script scripts/narration_script.json \
+            --output-mp4 "dist/${OUTPUT_NAME}" \
+            --output-srt "dist/${SRT_NAME}" \
+            --voice "$VOICE" \
+            --speed "$SPEED" \
+            --bitrate "$BITRATE" \
+            --max-fit-tempo 1.0
+          DUR=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "dist/${OUTPUT_NAME}" | awk '{printf "%.1f", $1}')
+          SIZE_H=$(du -h "dist/${OUTPUT_NAME}" | awk '{print $1}')
+          echo "file_name=${OUTPUT_NAME}" >> "$GITHUB_OUTPUT"
+          echo "srt_name=${SRT_NAME}" >> "$GITHUB_OUTPUT"
+          echo "duration_sec=${DUR}" >> "$GITHUB_OUTPUT"
+          echo "size_h=${SIZE_H}" >> "$GITHUB_OUTPUT"
+          echo "voice=${VOICE}" >> "$GITHUB_OUTPUT"
+          echo "speed=${SPEED}" >> "$GITHUB_OUTPUT"
+          echo "bitrate=${BITRATE}" >> "$GITHUB_OUTPUT"
+          ls -lh dist/
+
+      - name: Publish Platform Releases (YouTube, LinkedIn, X-Twitter, Instagram)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DATE_TAG=$(date -u +"%Y.%-m.%-d")
+          MP4="dist/${{ steps.render.outputs.file_name }}"
+          SRT="dist/${{ steps.render.outputs.srt_name }}"
+          FOOTER=$(printf '\n---\n**Render Details:** Kokoro TTS (`%s`, speed `%s`), AAC `%s`, `%ss`, `%s` — built on `%s`.\n' \
+            "${{ steps.render.outputs.voice }}" \
+            "${{ steps.render.outputs.speed }}" \
+            "${{ steps.render.outputs.bitrate }}" \
+            "${{ steps.render.outputs.duration_sec }}" \
+            "${{ steps.render.outputs.size_h }}" \
+            "${DATE_TAG}")
+
+          publish_platform() {
+            TAG="$1"
+            TITLE="$2"
+            META_FILE="$3"
+            ASSET_TXT="dist/${TAG}-metadata.txt"
+            cp "$META_FILE" "$ASSET_TXT"
+            NOTES_FILE="work/notes-${TAG}.md"
+            cat "$META_FILE" > "$NOTES_FILE"
+            printf '%s\n' "$FOOTER" >> "$NOTES_FILE"
+
+            if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+              gh release edit "$TAG" \
+                --title "$TITLE" \
+                --notes-file "$NOTES_FILE" \
+                --repo "${{ github.repository }}"
+              gh release upload "$TAG" "$MP4" "$SRT" "$ASSET_TXT" \
+                --clobber \
+                --repo "${{ github.repository }}"
+            else
+              gh release create "$TAG" "$MP4" "$SRT" "$ASSET_TXT" \
+                --title "$TITLE" \
+                --notes-file "$NOTES_FILE" \
+                --repo "${{ github.repository }}"
+            fi
+          }
+
+          publish_platform "YouTube"   "YouTube — SGSS Video Player Walkthrough (Shorts)" "social_metadata/YouTube.md"
+          publish_platform "LinkedIn"  "LinkedIn — SGSS Video Player Walkthrough"         "social_metadata/LinkedIn.md"
+          publish_platform "X-Twitter" "X (Twitter) — SGSS Video Player Walkthrough"      "social_metadata/X-Twitter.md"
+          publish_platform "Instagram" "Instagram — SGSS Video Player Walkthrough (Reels)" "social_metadata/Instagram.md"
