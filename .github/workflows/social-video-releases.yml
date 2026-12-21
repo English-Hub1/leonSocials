@@ -43,12 +43,14 @@ jobs:
           python-version: "3.11"
 
       - name: Install Kokoro TTS & FFmpeg
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          python3 -m pip install --upgrade pip
-          pip install --quiet --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0"
-          pip install --quiet "kokoro==0.9.4" "torch==2.6.0" "numpy<2" scipy soundfile
+          python3 -m pip install --upgrade pip --no-cache-dir --timeout 30 --retries 3
+          pip install --no-cache-dir --timeout 60 --retries 3 --quiet --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0"
+          pip install --no-cache-dir --timeout 60 --retries 3 --quiet "kokoro==0.9.4" "torch==2.6.0" "numpy<2" scipy soundfile
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg espeak-ng >/dev/null
+          sudo apt-get install -y -qq -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" ffmpeg espeak-ng >/dev/null
 
       - name: Download walkthrough video
         env:
