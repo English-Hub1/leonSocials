@@ -1,0 +1,32 @@
+[
+  {
+    "start": 0.0,
+    "end": 12.0,
+    "text": "Have you been looking for a clean, reliable video player app? Walusimbi Leon just released SGSS Video Player—a lightweight Android app made for watching your videos completely offline, with zero internet permission and no ads.",
+    "tts_text": "Have you been looking for a clean, reliable video player app? Walusimbi Leon just released S.G.S.S. Video Player—a lightweight Android app made for watching your videos completely offline, with zero internet permission and no ads."
+  },
+  {
+    "start": 12.0,
+    "end": 25.0,
+    "text": "Open the Drives tab to search your library, switch between Videos, Folders, and Drives, add storage, or browse Internal storage, SD Card, and USB drives like USB Leon.",
+    "tts_text": "Open the Drives tab to search your library, switch between Videos, Folders, and Drives, add storage, or browse Internal storage, S.D. Card, and U.S.B. drives like U.S.B. Leon."
+  },
+  {
+    "start": 25.0,
+    "end": 35.0,
+    "text": "Open your drive, step into folders like Movies or Others, and tap any local video to start playing—no Wi-Fi required.",
+    "tts_text": "Open your drive, step into folders like Movies or Others, and tap any local video to start playing—no Wi-Fi required."
+  },
+  {
+    "start": 35.0,
+    "end": 46.0,
+    "text": "Use smooth seek controls, ten-second skip gestures, and full-screen viewing whenever you want—right on your Android phone or Chromebook.",
+    "tts_text": "Use smooth seek controls, ten-second skip gestures, and full-screen viewing whenever you want—right on your Android phone or Chromebook."
+  },
+  {
+    "start": 46.0,
+    "end": 58.6,
+    "text": "This app is open source on GitHub at Walusimbi-Leon/SGSS-Video-Player. Go check it out, fork it, make pull requests, open issues, and use it for your own good.",
+    "tts_text": "This app is open source on GitHub at Walusimbi Leon, slash, S.G.S.S. Video Player. Go check it out, fork it, make pull requests, open issues, and use it for your own good."
+  }
+]
